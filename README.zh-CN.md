@@ -1,3 +1,5 @@
+[English](README.md) | **简体中文**
+
 # WorkBuddy 用量看板（workbuddy-usage-status）
 
 把 WorkBuddy 自己的本地使用数据，变成一份**离线可查的 Dashboard**：token 消耗、思考用时、思考效率、模型分布、缓存命中率、错误数、credit 消耗，以及**按 API 牌价估算的花费**。

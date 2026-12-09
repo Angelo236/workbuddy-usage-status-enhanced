@@ -1,3 +1,5 @@
+**English** | [简体中文](README.zh-CN.md)
+
 # WorkBuddy Usage Status Dashboard (workbuddy-usage-status)
 
 Turn WorkBuddy's own local usage data into an **offline, auditable dashboard**: token spend, thinking time, thinking efficiency, model distribution, cache hit rate, errors, credit consumption, and **estimated cost based on public API list prices**.
