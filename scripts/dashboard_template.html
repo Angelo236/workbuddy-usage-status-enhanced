@@ -873,21 +873,37 @@ function render(start, end){
     const pm = {};   // 按模型
     const pd = {};   // 按日期
     const unpriced = {};
+    function findPrice(m){
+      const key = String(m||'').toLowerCase();
+      if (PT[key]) return PT[key];
+      // 大小写/后缀容差：子串匹配，取最长命中（kimi-k3.1-pro-prime 优先于 kimi-k3）
+      let best=null, bestLen=0;
+      Object.keys(PT).forEach(function(k){
+        if (key.indexOf(k)>=0 && k.length>bestLen){ best=PT[k]; bestLen=k.length; }
+      });
+      return best;
+    }
     prReqs.forEach(function(r){
-      const m = (r.model||'unknown');
-      const key = m.toLowerCase();
-      const p = PT[key];
-      const inp = r.inp||0, out = r.out||0, ca = r.ca||0;
-      if (!p){ if (inp+out>0) unpriced[m] = (unpriced[m]||0) + (r.tk||0); return; }
-      if (!pm[m]) pm[m] = {ref:p.ref, pi:p.input, po:p.output, pc:p.cached, miss:0, out:0, ca:0, cost:0, nc:0};
-      const a = pm[m];
-      const miss = Math.max(inp - ca, 0);
-      a.miss += miss; a.out += out; a.ca += ca;
-      const c = miss/1e6*p.input + out/1e6*p.output + ca/1e6*p.cached;
-      const nc = inp/1e6*p.input + out/1e6*p.output;
-      a.cost += c; a.nc += nc;
-      if (!pd[r.date]) pd[r.date] = {cost:0, nc:0};
-      pd[r.date].cost += c; pd[r.date].nc += nc;
+      // 同一请求混用多模型时按 mu（分模型用量）拆开计价；否则按整条请求
+      const mu = r.mu && Object.keys(r.mu).length ? r.mu : null;
+      const parts = mu ? Object.keys(mu).map(function(m){
+        const v = mu[m];
+        return {m:m, inp:v['in']||0, out:v.out||0, ca:v.ca||0, tk:v.tk||0};
+      }) : [{m:(r.model||'unknown'), inp:r.inp||0, out:r.out||0, ca:r.ca||0, tk:r.tk||0}];
+      parts.forEach(function(pt){
+        const m = pt.m, p = findPrice(m);
+        const inp = pt.inp, out = pt.out, ca = pt.ca;
+        if (!p){ if (inp+out>0) unpriced[m] = (unpriced[m]||0) + pt.tk; return; }
+        if (!pm[m]) pm[m] = {ref:p.ref, pi:p.input, po:p.output, pc:p.cached, miss:0, out:0, ca:0, cost:0, nc:0};
+        const a = pm[m];
+        const miss = Math.max(inp - ca, 0);
+        a.miss += miss; a.out += out; a.ca += ca;
+        const c = miss/1e6*p.input + out/1e6*p.output + ca/1e6*p.cached;
+        const nc = inp/1e6*p.input + out/1e6*p.output;
+        a.cost += c; a.nc += nc;
+        if (!pd[r.date]) pd[r.date] = {cost:0, nc:0};
+        pd[r.date].cost += c; pd[r.date].nc += nc;
+      });
     });
     const models = Object.keys(pm).sort((a,b)=>pm[b].cost-pm[a].cost);
     if (models.length){

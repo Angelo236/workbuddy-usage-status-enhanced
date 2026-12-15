@@ -736,6 +736,7 @@ try:
                         "tok": 0, "in": 0, "out": 0, "cached": 0, "calls": 0,
                         "models": [], "sid": "", "start": None, "end": None,
                         "reasoning": 0, "seen": set(), "is_sub": False,
+                        "by_model": {},
                     })
                     if _pd.get("isSubAgent") in (True, "True", "true"):
                         _g["is_sub"] = True
@@ -754,6 +755,13 @@ try:
                         _m = _m[len("custom-local:"):]
                     if _m and _m not in _g["models"]:
                         _g["models"].append(_m)
+                    # 按模型累计（同一请求可能混用多个模型，花费需分模型计价）
+                    _bm = _g["by_model"].setdefault(_m or "unknown",
+                                                    {"tk": 0, "in": 0, "out": 0, "ca": 0})
+                    _bm["tk"] += _u.get("total_tokens") or 0
+                    _bm["in"] += _u.get("prompt_tokens") or 0
+                    _bm["out"] += _u.get("completion_tokens") or 0
+                    _bm["ca"] += (_u.get("prompt_tokens_details") or {}).get("cached_tokens") or 0
                     if not _g["sid"]:
                         _g["sid"] = _o.get("sessionId") or ""
                     _ts = _o.get("timestamp") or 0
@@ -856,6 +864,7 @@ try:
             "tl": [],
             "el": [],
             "src": "jsonl",
+            "model_usage": {m: dict(v) for m, v in _g.get("by_model", {}).items()},
         }
         requests.append(rec)
         _known_ids.add(_rid)
@@ -958,6 +967,11 @@ else:
         new_from_live = [r for r in requests if r.get("id") and r["id"] not in arch_recs]
         for r in new_from_live:
             arch_recs[r["id"]] = r
+        # 已归档但本次仍存活的记录：用新数据刷新（保留新增字段如 model_usage）
+        for r in requests:
+            rid = r.get("id")
+            if rid and rid in arch_recs and rid not in {x["id"] for x in new_from_live}:
+                arch_recs[rid] = r
         archived_only = [o for o in arch_recs.values() if o["id"] not in live_ids]
         # 归档独有的错误重放进全局错误统计（el = [type, tool, msg]）
         for r in archived_only:
@@ -1140,6 +1154,7 @@ for r in requests:
         "tl": r.get("tl", []),
         "el": r.get("el", []),
         "q": r.get("q", ""),
+        "mu": r.get("model_usage") or {},
     })
 sessions_map = {sid: (m.get("title") or "")[:60] for sid, m in sess_meta.items()}
 
